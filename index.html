@@ -153,5 +153,452 @@ backButton.addEventListener('click',()=>{if(path.length){path.pop();render();}})
 window.addEventListener('popstate',()=>{path=[];render();});
 render();
 </script>
+
+<!-- 季節・イベント自動切り替え START -->
+
+<style>
+html[data-season] body {
+  background: linear-gradient(var(--mist), #fff 490px) no-repeat;
+}
+
+html[data-season] .topbar {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  margin-top: 18px;
+  padding: 22px 18px;
+  min-height: 106px;
+  border: 0;
+  border-radius: 16px;
+  color: white;
+  background: linear-gradient(110deg, var(--pine) 25%, var(--sky));
+}
+
+html[data-season] .back {
+  color: white;
+  border-color: #ffffff66;
+}
+
+html[data-season] .subject-tag {
+  background: white;
+  border-color: white;
+}
+
+html[data-season] .title-wrap {
+  padding-right: 74px;
+}
+
+html[data-season] .breadcrumb {
+  margin-bottom: 5px;
+}
+
+html[data-season] .section-label,
+html[data-season] .crumb,
+html[data-season] .chevron {
+  color: var(--pine);
+}
+
+html[data-season] .list {
+  border: 1px solid #172e421a;
+  overflow: hidden;
+  border-radius: 14px;
+  box-shadow: 0 6px 22px #24374c08;
+}
+
+html[data-season] .item {
+  padding-left: 12px;
+  padding-right: 12px;
+  transition: background 0.2s;
+}
+
+html[data-season] .item:last-child {
+  border-bottom: 0;
+}
+
+html[data-season] .subject-item {
+  padding-left: 25px;
+}
+
+html[data-season] .subject-item::before {
+  left: 12px;
+  border-radius: 3px;
+}
+
+html[data-season] .item:focus-visible {
+  outline-offset: -4px;
+}
+
+html[data-season] .item:hover {
+  background: var(--mist);
+}
+
+html[data-season] .item-sub,
+html[data-season] .dual-caption,
+html[data-season] .muted-rate {
+  color: #606975;
+}
+
+/* イベント装飾 */
+
+#almanac {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+#almanac b {
+  position: absolute;
+  right: 0;
+  bottom: 8px;
+  width: 102px;
+  text-align: center;
+  color: white;
+  font: 700 9px/1.4 system-ui;
+  letter-spacing: .12em;
+}
+
+#almanac span {
+  position: absolute;
+  right: 0;
+  width: 102px;
+  text-align: center;
+  top: 48%;
+  transform: translateY(-50%);
+  font: 44px/1 system-ui;
+  filter: drop-shadow(0 4px 5px #1420312b);
+}
+
+#almanac svg {
+  width: 90px;
+  height: 74px;
+}
+
+/* 雪・桜・星などのアニメーション */
+
+#almanac i {
+  position: absolute;
+  top: 0;
+  left: var(--x);
+  color: white;
+  opacity: .48;
+  font: normal var(--s)/1 serif;
+  animation: seasonDrift var(--d) linear infinite;
+  animation-delay: var(--t);
+}
+
+@keyframes seasonDrift {
+  from {
+    transform: translate(0, -20px) rotate(0);
+  }
+  to {
+    transform: translate(18px, 170px) rotate(165deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #almanac i {
+    animation: none;
+    top: var(--y);
+  }
+}
+
+/* スマホ対応 */
+
+@media (max-width: 480px) {
+  html[data-season] .topbar {
+    padding: 18px 12px;
+    gap: 8px;
+    margin-top: 12px;
+  }
+
+  html[data-season] h1 {
+    font-size: 21px;
+  }
+
+  html[data-season] .title-wrap {
+    padding-right: 68px;
+    gap: 5px;
+  }
+
+  html[data-season] .back {
+    padding-right: 8px;
+    font-size: 13px;
+  }
+
+  #almanac span,
+  #almanac b {
+    width: 80px;
+  }
+
+  #almanac b {
+    font-size: 8px;
+    letter-spacing: .05em;
+  }
+
+  #almanac svg {
+    width: 74px;
+  }
+
+  html[data-season] .dual-item {
+    padding: 14px 7px;
+    gap: 4px;
+  }
+}
+</style>
+
+<script>
+(() => {
+
+  // 装飾用の領域を自動生成
+  const header = document.querySelector(".topbar");
+
+  if (!header || document.getElementById("almanac")) return;
+
+  const box = document.createElement("div");
+  box.id = "almanac";
+  box.setAttribute("aria-hidden", "true");
+  header.prepend(box);
+
+  // ========================================
+  // イベント設定
+  // 開始月日、終了月日、名前、アイコン、
+  // メインカラー、サブカラー、背景色、装飾
+  // ========================================
+
+  const events = [
+
+    // お正月
+    [101, 107,
+      "NEW YEAR", "🎍",
+      "#702039", "#b2453c", "#fff4e7", "✦"],
+
+    // バレンタイン
+    [207, 214,
+      "VALENTINE", "💝",
+      "#80244b", "#c15375", "#fff0f5", "♡"],
+
+    // セントパトリックスデー
+    [317, 317,
+      "ST. PATRICK", "☘️",
+      "#154934", "#28784d", "#ebf9ed", "✧"],
+
+    // アースデー
+    [422, 422,
+      "EARTH DAY", "🌏",
+      "#09545b", "#258574", "#e8f9ef", "✦"],
+
+    // 世界音楽の日
+    [621, 621,
+      "MUSIC DAY", "🎶",
+      "#373276", "#8259aa", "#f2efff", "♪"],
+
+    // 七夕
+    [707, 707,
+      "TANABATA", "🎋",
+      "#172b57", "#315691", "#edf3ff", "✦"],
+
+    // 国際平和デー
+    [921, 921,
+      "PEACE DAY", "🕊️",
+      "#235373", "#3984a0", "#ebf8ff", "✧"],
+
+    // ハロウィン
+    [1018, 1031,
+      "HALLOWEEN", "🎃",
+      "#302045", "#743d70", "#fff3e7", "✦"],
+
+    // クリスマス
+    [1201, 1225,
+      "CHRISTMAS", "🎄",
+      "#0b3935", "#126755", "#e9f5ef", "❄"],
+
+    // 大晦日
+    [1231, 1231,
+      "COUNTDOWN", "🎆",
+      "#171b43", "#50427c", "#f0edff", "✦"]
+
+  ];
+
+  // ========================================
+  // 通常の季節設定
+  // ========================================
+
+  const seasons = [
+
+    // 冬 12〜2月
+    ["WINTER", "⛄",
+      "#1b405e", "#45799e", "#edf6ff", "❄"],
+
+    // 春 3〜5月
+    ["SPRING", "🌸",
+      "#723556", "#af5872", "#fff1f4", "❀"],
+
+    // 夏 6〜8月
+    ["SUMMER", "🌻",
+      "#04506b", "#0d8390", "#e6f9fb", "✧"],
+
+    // 秋 9〜11月
+    ["AUTUMN", "🍁",
+      "#66341f", "#aa5832", "#fff3e2", "❧"]
+
+  ];
+
+  // ========================================
+  // 日本時間で日付を判定
+  // ========================================
+
+  function themeAt(now) {
+
+    const jp = new Date(now + 9 * 3600000);
+
+    const month = jp.getUTCMonth() + 1;
+    const day = jp.getUTCDate();
+
+    const md = month * 100 + day;
+
+    const event = events.find(
+      ([start, end]) => start <= md && md <= end
+    );
+
+    if (event) {
+      return event.slice(2);
+    }
+
+    return seasons[Math.floor(month / 3) % 4];
+  }
+
+  // ========================================
+  // オリジナルクリスマスツリー
+  // ========================================
+
+  const tree = `
+    <svg viewBox="0 0 100 84" fill="none">
+
+      <path
+        d="M48 59h6v17h-6z"
+        fill="#bd8551"/>
+
+      <path
+        d="M51 11 35 34h7L27 51h10L19 70
+           Q51 79 83 70L65 51h10L60 34h7Z"
+        fill="#80c8a6"/>
+
+      <path
+        d="M51 11 67 34h-7l15 17H65l18 19
+           q-15 4-32 4"
+        fill="#3ba17e"/>
+
+      <path
+        d="M37 33Q47 39 62 29
+           M32 49Q48 57 69 43
+           M26 65Q48 75 74 60"
+        stroke="#ffe4a2"
+        stroke-width="1.7"/>
+
+      <path
+        d="m51 1 3 7 8 1-6 5 2 8-7-4-7 4
+           2-8-6-5 8-1Z"
+        fill="#ffda76"/>
+
+      <g fill="#ce3649">
+        <circle cx="43" cy="34" r="3.6"/>
+        <circle cx="60" cy="47" r="4"/>
+        <circle cx="38" cy="67" r="4"/>
+      </g>
+
+      <g fill="#fff1b5">
+        <circle cx="56" cy="32" r="2.8"/>
+        <circle cx="41" cy="51" r="3"/>
+        <circle cx="62" cy="65" r="3"/>
+      </g>
+
+      <path
+        fill="#dc4054"
+        d="M69 62h21v16H69z"/>
+
+      <path
+        stroke="#ffde89"
+        stroke-width="3"
+        d="M79 62v16M68 67h23"/>
+
+    </svg>
+  `;
+
+  // ========================================
+  // テーマ適用
+  // ========================================
+
+  let timer;
+
+  function refresh() {
+
+    const now = Date.now();
+
+    const [name, icon, pine, sky, mist, flake] =
+      themeAt(now);
+
+    const root = document.documentElement;
+
+    if (root.dataset.season !== name) {
+
+      root.dataset.season = name;
+
+      root.style.setProperty("--pine", pine);
+      root.style.setProperty("--sky", sky);
+      root.style.setProperty("--mist", mist);
+
+      const decoration =
+        name === "CHRISTMAS" ? tree : icon;
+
+      box.innerHTML = `
+        <span>${decoration}</span>
+        <b>${name}</b>
+      `;
+
+      // 雪や花びらなどを生成
+      for (let j = 0; j < 19; j++) {
+
+        const dot = document.createElement("i");
+
+        dot.textContent = j % 3 ? "·" : flake;
+
+        dot.style.cssText = `
+          --x: ${(j * 37) % 99}%;
+          --y: ${(j * 23) % 97}%;
+          --s: ${7 + j % 6}px;
+          --d: ${7 + j % 7}s;
+          --t: -${(j * 3.7) % 11}s;
+        `;
+
+        box.append(dot);
+      }
+    }
+
+    // 日本時間の午前0時に再判定
+    clearTimeout(timer);
+
+    timer = setTimeout(
+      refresh,
+      86400000 - (now + 32400000) % 86400000 + 30
+    );
+  }
+
+  // 初回実行
+  refresh();
+
+  // タブを開き直したときも再判定
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) refresh();
+  });
+
+  window.addEventListener("pageshow", refresh);
+
+})();
+</script>
+
+<!-- 季節・イベント自動切り替え END -->
+  
 </body>
 </html>
